@@ -3109,5 +3109,177 @@
       });
     })();
     </script>
-  </body>
+  <!-- RP-REEL-UX v1: cinematic touches inspired by the BrandForge reel (loading counter, stat count-up, red geo hero accents, light-trail outro). Additive only: no existing content changed. -->
+<style>
+  #rpPreloader{position:fixed;inset:0;z-index:99999;background:#050505;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;transition:transform .7s cubic-bezier(.76,0,.24,1)}
+  #rpPreloader.rp-done{transform:translateY(-101%)}
+  #rpPreloader .rp-brand{font-weight:800;letter-spacing:.35em;text-indent:.35em;font-size:clamp(17px,5vw,30px);color:#fff}
+  #rpPreloader .rp-brand em{font-style:normal;color:#ff3b1f}
+  #rpPreloader .rp-count{font-size:clamp(64px,18vw,118px);font-weight:800;line-height:1;color:#fff;font-variant-numeric:tabular-nums}
+  #rpPreloader .rp-barwrap{width:min(320px,70vw);height:3px;background:rgba(255,255,255,.12);border-radius:99px;overflow:hidden}
+  #rpPreloader .rp-bar{height:100%;width:0%;background:linear-gradient(90deg,#ff3b1f,#ff9a1f);border-radius:99px}
+  #rpPreloader .rp-tag{color:rgba(255,255,255,.55);font-size:11px;letter-spacing:.28em;text-transform:uppercase}
+  html.rp-lock{overflow:hidden}
+  .rp-geo{position:absolute;pointer-events:none}
+  .rp-geo.g1{width:340px;height:340px;right:-110px;top:6%;background:linear-gradient(135deg,rgba(255,59,31,.32),rgba(255,59,31,.04));clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%);animation:rpFloat 9s ease-in-out infinite}
+  .rp-geo.g2{width:200px;height:200px;left:-70px;bottom:10%;background:linear-gradient(135deg,rgba(255,154,31,.24),rgba(255,59,31,.04));clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%);animation:rpFloat 11s ease-in-out infinite reverse}
+  @keyframes rpFloat{0%,100%{transform:translateY(0) rotate(0deg)}50%{transform:translateY(-16px) rotate(3deg)}}
+  .rp-outro{position:relative;overflow:hidden;background:#070404;padding:84px 20px 92px;text-align:center}
+  .rp-outro canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+  .rp-outro .rp-outro-inner{position:relative;z-index:2}
+  .rp-outro .rp-big{font-size:clamp(32px,9vw,84px);font-weight:900;letter-spacing:.1em;line-height:1.05;background:linear-gradient(180deg,#ffffff 15%,#ffb37a 55%,#ff3b1f 100%);-webkit-background-clip:text;background-clip:text;color:transparent}
+  .rp-outro .rp-sub{margin-top:14px;color:rgba(255,255,255,.72);letter-spacing:.3em;font-size:clamp(9px,2.6vw,13px);text-transform:uppercase}
+  @media (prefers-reduced-motion: reduce){.rp-geo{animation:none}}
+</style>
+<div id="rpPreloader" aria-hidden="true">
+  <div class="rp-brand">RED<em>PHOENIX</em></div>
+  <div class="rp-count" id="rpCount">0</div>
+  <div class="rp-barwrap"><div class="rp-bar" id="rpBar"></div></div>
+  <div class="rp-tag">AI Developer • Digital Creator</div>
+</div>
+<section class="rp-outro" id="rpOutro" aria-hidden="true">
+  <canvas id="rpOutroCanvas"></canvas>
+  <div class="rp-outro-inner">
+    <div class="rp-big">REDPHOENIX</div>
+    <div class="rp-sub">AI Developer • Digital Creator • Automation Expert</div>
+  </div>
+</section>
+<script>
+(function () {
+  "use strict";
+  var reduced = !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+
+  /* Move the outro band to just before the footer */
+  var outro = document.getElementById("rpOutro");
+  var footer = document.querySelector("footer");
+  if (outro && footer && footer.parentNode) footer.parentNode.insertBefore(outro, footer);
+
+  /* Red geometric accents inside the hero background (reel-style) */
+  if (!reduced) {
+    var heroBg = document.querySelector(".hero .hero-bg");
+    if (heroBg) {
+      ["g1", "g2"].forEach(function (c) {
+        var d = document.createElement("div");
+        d.className = "rp-geo " + c;
+        d.setAttribute("aria-hidden", "true");
+        heroBg.appendChild(d);
+      });
+    }
+  }
+
+  /* Preloader: 0 -> 100 counter, then slide away (tap to skip, failsafe 2.6s) */
+  var pre = document.getElementById("rpPreloader");
+  var countEl = document.getElementById("rpCount");
+  var barEl = document.getElementById("rpBar");
+  var dismissed = false;
+  function dismiss() {
+    if (dismissed || !pre) return;
+    dismissed = true;
+    pre.classList.add("rp-done");
+    document.documentElement.classList.remove("rp-lock");
+    setTimeout(function () { if (pre && pre.parentNode) pre.parentNode.removeChild(pre); }, 800);
+  }
+  if (pre) {
+    document.documentElement.classList.add("rp-lock");
+    pre.addEventListener("click", dismiss);
+    if (reduced) {
+      dismiss();
+    } else {
+      var start = null, DUR = 1300;
+      function step(ts) {
+        if (dismissed) return;
+        if (!start) start = ts;
+        var t = Math.min(1, (ts - start) / DUR);
+        var eased = 1 - Math.pow(1 - t, 3);
+        var val = Math.round(eased * 100);
+        if (countEl) countEl.textContent = val;
+        if (barEl) barEl.style.width = val + "%";
+        if (t < 1) requestAnimationFrame(step); else setTimeout(dismiss, 150);
+      }
+      requestAnimationFrame(step);
+      setTimeout(dismiss, 2600);
+    }
+  }
+
+  /* Stat chips: count the leading number up when the chip first scrolls into view */
+  function animateChip(chip) {
+    var walker = document.createTreeWalker(chip, NodeFilter.SHOW_TEXT);
+    var node;
+    while ((node = walker.nextNode())) {
+      var m = node.nodeValue.match(/^(\s*)(\d+)(\+?)/);
+      if (m) {
+        var target = parseInt(m[2], 10), suffix = m[3] || "", prefix = m[1];
+        var rest = node.nodeValue.slice(m[0].length);
+        var t0 = null, D = 1200;
+        function tick(ts) {
+          if (!t0) t0 = ts;
+          var t = Math.min(1, (ts - t0) / D);
+          var e = 1 - Math.pow(1 - t, 3);
+          node.nodeValue = prefix + Math.round(e * target) + suffix + rest;
+          if (t < 1) requestAnimationFrame(tick);
+        }
+        requestAnimationFrame(tick);
+        return;
+      }
+    }
+  }
+  var chips = document.querySelectorAll(".stat-chip");
+  if (!reduced && "IntersectionObserver" in window && chips.length) {
+    var io = new IntersectionObserver(function (entries) {
+      entries.forEach(function (en) {
+        if (en.isIntersecting) { animateChip(en.target); io.unobserve(en.target); }
+      });
+    }, { threshold: 0.4 });
+    chips.forEach(function (c) { io.observe(c); });
+  }
+
+  /* Outro: red light trails + sparks on canvas, runs only while visible */
+  var oc = document.getElementById("rpOutroCanvas");
+  if (oc && outro && !reduced) {
+    var ctx = oc.getContext("2d");
+    var W = 0, H = 0, parts = [], running = false, raf = null;
+    var DPR = Math.min(window.devicePixelRatio || 1, 1.5);
+    function resize() {
+      var r = outro.getBoundingClientRect();
+      W = Math.max(300, r.width); H = Math.max(200, r.height);
+      oc.width = W * DPR; oc.height = H * DPR;
+      ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+      ctx.fillStyle = "#070404"; ctx.fillRect(0, 0, W, H);
+    }
+    function spawn() {
+      parts.push({ x: -20, y: Math.random() * H, vx: 2.2 + Math.random() * 3.4, vy: (Math.random() - 0.5) * 0.5, hue: 12 + Math.random() * 28, life: 1, spark: false });
+      if (Math.random() < 0.3) {
+        var bx = Math.random() * W, by = Math.random() * H;
+        for (var i = 0; i < 10; i++) parts.push({ x: bx, y: by, vx: (Math.random() - 0.5) * 3, vy: (Math.random() - 0.5) * 3, hue: 20 + Math.random() * 25, life: 1, spark: true });
+      }
+    }
+    function frame() {
+      if (!running) return;
+      ctx.fillStyle = "rgba(7,4,4,0.22)"; ctx.fillRect(0, 0, W, H);
+      if (parts.length < 26 && Math.random() < 0.5) spawn();
+      parts = parts.filter(function (p) { return p.life > 0 && p.x < W + 30; });
+      parts.forEach(function (p) {
+        p.x += p.vx; p.y += p.vy; p.life -= p.spark ? 0.02 : 0.0035;
+        ctx.strokeStyle = "hsla(" + p.hue + ",100%,60%," + Math.max(0, p.life) + ")";
+        ctx.lineWidth = p.spark ? 1.4 : 2;
+        ctx.beginPath();
+        ctx.moveTo(p.x, p.y);
+        ctx.lineTo(p.x - p.vx * (p.spark ? 2 : 10), p.y - p.vy * (p.spark ? 2 : 10));
+        ctx.stroke();
+      });
+      raf = requestAnimationFrame(frame);
+    }
+    function start() { if (!running) { running = true; resize(); frame(); } }
+    function stop() { running = false; if (raf) cancelAnimationFrame(raf); }
+    if ("IntersectionObserver" in window) {
+      new IntersectionObserver(function (es) {
+        es.forEach(function (e) { if (e.isIntersecting) start(); else stop(); });
+      }, { threshold: 0.05 }).observe(outro);
+    } else { start(); }
+    window.addEventListener("resize", function () { if (running) resize(); });
+  }
+})();
+</script>
+
+</body>
 </html>
